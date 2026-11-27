@@ -338,7 +338,7 @@ def results():
 load_css("style.css")
 mode = sidebar()
 
-machine_b64 = base64.b64encode((STYLING / "picml.jpg").read_bytes()).decode()
+machine_b64 = base64.b64encode((STYLING / "picml.png").read_bytes()).decode()
 st.markdown(
     f"""
     <div class="machine-image"
