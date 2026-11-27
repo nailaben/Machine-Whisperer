@@ -1,0 +1,9 @@
+{
+  "decision": "KEEP",
+  "engineered_features": [
+    "Temperature difference [K]",
+    "Power"
+  ],
+  "justification": "Feature Engineering improved ROC-AUC (+0.05) and Recall (+0.08) on validation failures.",
+  "approved_for_pipeline": true
+}

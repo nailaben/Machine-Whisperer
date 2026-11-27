@@ -1,0 +1,22 @@
+{
+  "protocol_version": "2.0-Formal",
+  "random_state": 42,
+  "training_samples": 6763,
+  "testing_samples": 1500,
+  "test_failures": 51,
+  "metrics": {
+    "recall": 0.8627,
+    "precision": 0.0959,
+    "false_alarm_rate": 0.2864,
+    "f1_failure": 0.1725,
+    "roc_auc": 0.8678,
+    "pr_auc": 0.1678
+  },
+  "failure_mode_recall": {
+    "TWF": 0.75,
+    "HDF": 0.889,
+    "PWF": 1.0,
+    "OSF": 0.8,
+    "RNF": 0.0
+  }
+}
