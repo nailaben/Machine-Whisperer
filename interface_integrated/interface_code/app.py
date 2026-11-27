@@ -1,0 +1,370 @@
+from pathlib import Path
+import base64
+import math
+
+import streamlit as st
+
+STYLING = Path(__file__).parent / "styling"
+
+st.set_page_config(page_title="Machine Whisperer", layout="wide")
+
+
+# ==============================
+# HELPERS
+# ==============================
+
+def load_css(filename):
+    css = (STYLING / filename).read_text(encoding="utf-8")
+    st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
+
+
+ECG_PATH = "M0 30 H58 L66 30 L72 14 L80 46 L88 6 L97 36 L104 30 H146 L154 30 L159 21 L166 30 H248"
+
+
+def ecg():
+    st.markdown(
+        f'<div class="ecg"><svg viewBox="0 0 248 56" width="100%" height="56" fill="none">'
+        f'<path d="{ECG_PATH}" class="ecg-base"/>'
+        f'<path d="{ECG_PATH}" class="ecg-pulse"/>'
+        f'</svg></div>',
+        unsafe_allow_html=True,
+    )
+
+
+# ==============================
+# SIDEBAR
+# ==============================
+
+MODES = {
+    "Measurements": ":material/tune: Measurements",
+    "Voice": ":material/mic: Voice",
+}
+
+
+def sidebar():
+    with st.sidebar:
+        st.image(str(STYLING / "logo.png"))
+        mode = st.radio(
+            label="Inspection modes",
+            options=list(MODES),
+            format_func=MODES.get,
+            key="nav",
+            label_visibility="collapsed",
+        )
+        ecg()
+    return mode
+
+
+# ==============================
+# INPUT STATE
+# ==============================
+
+TYPES = {"L": "Low", "M": "Medium", "H": "High"}
+
+# mean / std: what is "usual" for each reading, in the base unit (first unit).
+# dec: decimals shown in the results.
+# units: each converter turns the typed value into the base unit.
+FEATURES = {
+    "air": dict(
+        label="Air temperature", step=0.1, mean=300.0, std=2.0, dec=1,
+        units={"K": lambda x: x, "°C": lambda x: x + 273.15, "°F": lambda x: (x - 32) * 5 / 9 + 273.15},
+    ),
+    "process": dict(
+        label="Process temperature", step=0.1, mean=310.0, std=1.48, dec=1,
+        units={"K": lambda x: x, "°C": lambda x: x + 273.15, "°F": lambda x: (x - 32) * 5 / 9 + 273.15},
+    ),
+    "rpm": dict(
+        label="Rotational speed", step=10.0, mean=1540.0, std=180.0, dec=0,
+        units={"rpm": lambda x: x, "rad/s": lambda x: x * 60 / 6.283185307, "Hz": lambda x: x * 60},
+    ),
+    "torque": dict(
+        label="Torque", step=0.5, mean=40.0, std=10.0, dec=1,
+        units={"Nm": lambda x: x, "lbf·ft": lambda x: x * 1.35582, "kgf·m": lambda x: x * 9.80665},
+    ),
+    "wear": dict(
+        label="Tool wear", step=1.0, mean=108.0, std=63.3, dec=0,
+        units={"min": lambda x: x, "h": lambda x: x * 60, "s": lambda x: x / 60},
+    ),
+}
+
+# A reading is "in range" when it is within 1.5 standard deviations of the usual value.
+RANGE_SIGMA = 1.5
+for _c in FEATURES.values():
+    _c["typ"] = (_c["mean"] - RANGE_SIGMA * _c["std"], _c["mean"] + RANGE_SIGMA * _c["std"])
+
+ANOMALY_THRESHOLD = 0.5  # score at or above this = anomaly
+
+DEFAULTS = {
+    "ptype": "M",
+    **{k: None for k in FEATURES},  # empty fields at start
+    **{f"unit_{k}": next(iter(c["units"])) for k, c in FEATURES.items()},
+}
+
+# Initialise once, and keep values alive when widgets aren't rendered
+# (e.g. after switching to the Voice page and back).
+for k, v in DEFAULTS.items():
+    st.session_state.setdefault(k, v)
+    st.session_state[k] = st.session_state[k]
+st.session_state.setdefault("checked", {})
+st.session_state.setdefault("missing", False)
+st.session_state.setdefault("result", None)
+
+
+# ==============================
+# ANALYSIS
+# ==============================
+
+def anomaly_score(z_scores, ptype):
+    """Return an anomaly score between 0 (calm) and 1 (extreme).
+
+    PLACEHOLDER: a simple statistical score so the interface works.
+    Replace the body of this function with a call to your real model, e.g.:
+        return float(model.predict_proba(features)[0][1])
+    `z_scores` maps each reading to its distance from the usual value in
+    standard deviations, `ptype` is "L", "M" or "H".
+    """
+    mean_sq = sum(z * z for z in z_scores.values()) / len(z_scores)
+    return 1 - math.exp(-mean_sq / 3)
+
+
+def analyse():
+    rows = []
+    for k, c in FEATURES.items():
+        unit = st.session_state[f"unit_{k}"]
+        base = c["units"][unit](st.session_state[k])  # value in the base unit
+        z = (base - c["mean"]) / c["std"]
+        rows.append(
+            dict(
+                key=k,
+                name=c["label"],
+                z=z,
+                value=f'{base:.{c["dec"]}f}',
+                typical=f'{c["mean"]:g}',
+                unit=next(iter(c["units"])),
+                above=base >= c["mean"],
+            )
+        )
+
+    ptype = st.session_state["ptype"]
+    score = anomaly_score({r["key"]: r["z"] for r in rows}, ptype)
+    top = sorted(rows, key=lambda r: abs(r["z"]), reverse=True)[:3]
+    return dict(score=score, top=top, ptype=ptype, n=len(rows))
+
+
+def reset_values():
+    st.session_state.update(DEFAULTS)
+    st.session_state["checked"] = {}
+    st.session_state["missing"] = False
+    st.session_state["result"] = None
+
+
+def run_inspection():
+    values = {k: st.session_state[k] for k in FEATURES}
+    if any(v is None for v in values.values()):
+        st.session_state["checked"] = {}
+        st.session_state["missing"] = True
+        st.session_state["result"] = None
+    else:
+        st.session_state["checked"] = {
+            k: (v, st.session_state[f"unit_{k}"]) for k, v in values.items()
+        }
+        st.session_state["missing"] = False
+        st.session_state["result"] = analyse()
+
+
+# ==============================
+# INPUT CARDS
+# ==============================
+
+def type_card():
+    with st.container(border=True, key="card_type"):
+        st.markdown(
+            '<div class="fc-head"><span class="fc-label">Type</span></div>',
+            unsafe_allow_html=True,
+        )
+        st.radio(
+            "Type",
+            list(TYPES),
+            key="ptype",
+            horizontal=True,
+            format_func=lambda t: f"{t}\n\n{TYPES[t]}",
+            label_visibility="collapsed",
+        )
+
+
+def feature_card(key):
+    c = FEATURES[key]
+    v = st.session_state[key]
+    unit = st.session_state[f"unit_{key}"]
+    t0, t1 = c["typ"]
+
+    # Colour only after "Run inspection", and only while the value is unchanged
+    status = None
+    if v is not None and st.session_state["checked"].get(key) == (v, unit):
+        status = "ok" if t0 <= c["units"][unit](v) <= t1 else "out"
+
+    badge = ""
+    if status:
+        badge = (
+            f'<span class="fc-badge {status}">'
+            f'{"IN RANGE" if status == "ok" else "OUT OF RANGE"}</span>'
+        )
+
+    with st.container(border=True, key=f"card_{key}"):
+        st.markdown(
+            f'<div class="fc-head"><span class="fc-label">{c["label"]}</span>{badge}</div>',
+            unsafe_allow_html=True,
+        )
+        col_in, col_unit = st.columns([3, 2], vertical_alignment="bottom")
+        col_in.number_input(
+            c["label"],
+            key=key,
+            value=None,
+            step=c["step"],
+            format="%g",
+            placeholder="Enter value",
+            label_visibility="collapsed",
+        )
+        col_unit.selectbox(
+            "Unit",
+            list(c["units"]),
+            key=f"unit_{key}",
+            label_visibility="collapsed",
+        )
+
+
+def measurements():
+    head, reset = st.columns([8, 1.2], vertical_alignment="bottom")
+    reset.button("Reset", key="btn_reset", on_click=reset_values, use_container_width=True)
+
+    row1 = st.columns(3)
+    with row1[0]:
+        type_card()
+    with row1[1]:
+        feature_card("air")
+    with row1[2]:
+        feature_card("process")
+
+    row2 = st.columns(3)
+    with row2[0]:
+        feature_card("rpm")
+    with row2[1]:
+        feature_card("torque")
+    with row2[2]:
+        feature_card("wear")
+
+    btn_col, info_col = st.columns([1.3, 4], vertical_alignment="center")
+    with btn_col:
+        st.button(
+            "Run inspection", key="run", type="primary",
+            icon=":material/monitor_heart:", on_click=run_inspection,
+        )
+    with info_col:
+        r = st.session_state["result"]
+      
+
+    if st.session_state["missing"]:
+        st.warning("Fill in all five readings first.")
+
+
+# ==============================
+# RESULT CARDS
+# ==============================
+
+def results():
+    r = st.session_state["result"]
+    if not r:
+        return
+
+    score = r["score"]
+    status = "ok" if score < ANOMALY_THRESHOLD else "out"
+    word = "NORMAL" if status == "ok" else "ANOMALY"
+    note = (
+        "Readings are within the usual operating pattern."
+        if status == "ok"
+        else "Readings deviate from the usual operating pattern. Inspect the machine."
+    )
+
+    st.markdown('<div class="fc-title res-title">Inspection result</div>', unsafe_allow_html=True)
+    c1, c2, c3 = st.columns([1, 1.2, 1.6])
+
+    with c1:
+        with st.container(border=True, key=f"res_pred_{status}"):
+            st.markdown(
+                '<div class="fc-label">Prediction</div>'
+                f'<div class="rs-big {status}">{word}</div>'
+                f'<div class="rs-note">{note}</div>',
+                unsafe_allow_html=True,
+            )
+
+    with c2:
+        with st.container(border=True, key="res_score"):
+            st.markdown(
+                '<div class="fc-label">Anomaly score</div>'
+                f'<div class="rs-score"><span class="rs-score-num {status}">{score:.2f}</span>'
+                '<span class="rs-score-of">out of 1.00</span></div>'
+                '<div class="rs-track"><div class="rs-tick"></div>'
+                f'<div class="rs-dot {status}" style="left:{score * 100:.1f}%"></div></div>'
+                '<div class="rs-scale"><span>0 · calm</span><span>0.50 · inspect</span>'
+                '<span>1 · extreme</span></div>',
+                unsafe_allow_html=True,
+            )
+
+    with c3:
+        with st.container(border=True, key="res_params"):
+            html = '<div class="fc-label">Most deviating parameters</div>'
+            for i, row in enumerate(r["top"], start=1):
+                z = row["z"]
+                row_status = "ok" if abs(z) <= RANGE_SIGMA else "out"
+                z_text = f"{z:+.1f}σ".replace("-", "−")
+                width = min(abs(z) / 3, 1) * 100
+                direction = "above" if row["above"] else "below"
+                html += (
+                    '<div class="rp-row">'
+                    f'<div class="rp-top"><span class="rp-name">{i}. {row["name"]}</span>'
+                    f'<span class="rp-z {row_status}">{z_text}</span></div>'
+                    f'<div class="rp-bar"><div class="rp-fill {row_status}" style="width:{width:.1f}%"></div></div>'
+                    f'<div class="rp-sub">{row["value"]} {row["unit"]} · {direction} the typical '
+                    f'{row["typical"]} {row["unit"]}</div>'
+                    '</div>'
+                )
+            st.markdown(html, unsafe_allow_html=True)
+
+
+# ==============================
+# PAGE
+# ==============================
+
+load_css("style.css")
+mode = sidebar()
+
+machine_b64 = base64.b64encode((STYLING / "picml.png").read_bytes()).decode()
+st.markdown(
+    f"""
+    <div class="machine-image"
+         style="background-image: url('data:image/jpeg;base64,{machine_b64}');">
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+if mode == "Measurements":
+    st.markdown(
+        """
+        <div class="section-heading">
+            <div class="section-eyebrow">PREDICTIVE MAINTENANCE</div>
+            <div class="section-title">Inspect with measurements</div>
+            <div class="section-description">
+                Enter your machine readings to assess its condition
+                and detect potential anomalies.
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    measurements()
+    results()
+
+else:
+    st.title("Voice inspection coming soon")
