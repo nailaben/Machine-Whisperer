@@ -1,0 +1,19 @@
+{
+  "algorithm": "Isolation Forest",
+  "selected_setting": "Setting 1 (Auto Baseline)",
+  "hyperparameters": {
+    "n_estimators": 100,
+    "max_samples": "auto",
+    "contamination": "auto",
+    "description": "Broad sensitivity baseline; captures high recall with higher false alarms."
+  },
+  "metrics": {
+    "recall": 0.8627450980392157,
+    "precision": 0.09586056644880174,
+    "far": 0.2864044168391994,
+    "roc_auc": 0.8677789956562335,
+    "pr_auc": 0.16776940703387108
+  },
+  "optimal_cost_threshold": -0.01698565335517306,
+  "artifact_file": "isolation_forest_best.joblib"
+}
