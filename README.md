@@ -10,6 +10,7 @@
 Machine-Whisperer/
 ├── ai4i2020.csv                                  # Raw UCI AI4I 2020 dataset
 ├── Task_Assignment_Machine_Whisperer_Updated_v7.docx
+├── Scores/                                       # Combined 4-model anomaly score tables (`Validation.csv`, `test.csv`)
 ├── sprint1/                                      # Project definition, dataset audit, algorithm plan, references, outline
 │   ├── project_definition.md
 │   ├── dataset_audit.md / dataset_audit_summary.json
@@ -27,7 +28,7 @@ Machine-Whisperer/
 │   ├── train_gmm.ipynb                           # Iman (Gaussian Mixture)
 │   ├── train_autoencoder.ipynb                   # Liliana
 │   ├── results_log.csv                           # Shared validation experiment log (206 runs)
-│   ├── scores/                                   # Validation & test anomaly scores per detector
+│   ├── scores/                                   # Per-detector & combined (`Validation.csv`, `test.csv`) anomaly scores
 │   ├── models/                                   # Saved model checkpoints
 │   └── figures/                                  # Diagnostic plots
 ├── sprint4/                                      # Model selection framework, threshold study, error analysis
