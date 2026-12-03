@@ -11,17 +11,19 @@ Machine-Whisperer/
 ├── ai4i2020.csv                                  # Raw UCI AI4I 2020 dataset
 ├── Task_Assignment_Machine_Whisperer_Updated_v7.docx
 ├── Scores/                                       # Combined 4-model anomaly score tables (`Validation.csv`, `test.csv`)
-├── sprint1/                                      # Project definition, dataset audit, algorithm plan, references, outline
+├── sprint1/                                      # Project definition, dataset audit, algorithm plan, app spec, references, outline
 │   ├── project_definition.md
 │   ├── dataset_audit.md / dataset_audit_summary.json
 │   ├── algorithm_plan.pdf
+│   ├── app_spec.md
 │   ├── references.md
 │   └── report-outline.md
-├── sprint2/                                      # EDA, feature check, preprocessing, evaluation protocol
+├── sprint2/                                      # EDA, feature check, preprocessing, evaluation protocol, report sections
 │   ├── eda1.ipynb / feature_dictionary.csv
 │   ├── feature_check.ipynb / feature_recommendation.json
 │   ├── preprocessing.ipynb / processed/          # Frozen 70/15/15 splits (train normal-only=6763, val=1500, test=1500)
-│   └── evaluation_protocol.ipynb / .md / .docx / _results.json
+│   ├── evaluation_protocol.ipynb / .md / .docx / _results.json
+│   └── rapport/                                  # Compiled Sections 01–05 (.md & .docx) ready for final assembly
 ├── sprint3/                                      # Detector training, tuning logs, scores, theory, peer reviews
 │   ├── train_isolation_forest.ipynb              # Naila
 │   ├── train_ocsvm.ipynb                         # Iman
