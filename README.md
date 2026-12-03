@@ -24,12 +24,14 @@ Machine-Whisperer/
 ├── sprint3/                                      # Detector training, tuning logs, scores, theory, peer reviews
 │   ├── train_isolation_forest.ipynb              # Naila
 │   ├── train_ocsvm.ipynb                         # Iman
+│   ├── train_gmm.ipynb                           # Iman (Gaussian Mixture)
 │   ├── train_autoencoder.ipynb                   # Liliana
-│   ├── results_log.csv                           # Shared validation experiment log
+│   ├── results_log.csv                           # Shared validation experiment log (206 runs)
 │   ├── scores/                                   # Validation & test anomaly scores per detector
 │   ├── models/                                   # Saved model checkpoints
 │   └── figures/                                  # Diagnostic plots
 ├── sprint4/                                      # Model selection framework, threshold study, error analysis
+│   ├── model_selection_benchmark.ipynb
 │   ├── model_selection.md
 │   └── model_selection_criteria.docx
 ├── sprint5/                                      # Final checklist, conclusion & limits (Sec 16), presentation slides
@@ -73,7 +75,6 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-
 ---
 
 ## Key Validation Visualizations (Sprint 2 – Sprint 4)
@@ -82,4 +83,4 @@ streamlit run app.py
 *Baseline Isolation Forest verification on the validation split (`N=1,500`, `51` failures).*
 
 ![Cross-Model Validation Comparison](sprint4/figures/01_cross_model_roc_pr_validation.png)
-*Cross-model validation ROC & PR comparison (`One-Class SVM PR-AUC=0.4013`, `Isolation Forest=0.1237`, `Autoencoder=0.1005`; LOF pending).*
+*Cross-model validation ROC & PR comparison (`One-Class SVM PR-AUC=0.4013`, `GMM=0.3698`, `Isolation Forest=0.1237`, `Autoencoder=0.1005`; LOF pending).*

@@ -2,7 +2,7 @@
 
 **Owner:** Naila (Team Leader)  
 **Target Submission Deadline:** **8 December 2026**  
-**Last Audited:** 1 December 2026  
+**Last Audited:** 3 December 2026  
 
 ---
 
@@ -23,7 +23,7 @@
 
 ## B. Section 8.3 Mandatory Verification Checks
 - [x] Data-splitting strategy (`70/15/15`, `random_state=42`) and split counts (`6,763 normal train`, `1,500 val / 51 failures`, `1,500 test / 51 failures`) documented.
-- [x] Leakage-free validation tuning verified in `evaluation_protocol.ipynb`, `train_isolation_forest.ipynb`, `train_ocsvm.ipynb`, and `train_autoencoder.ipynb`.
+- [x] Leakage-free validation tuning verified in `evaluation_protocol.ipynb`, `train_isolation_forest.ipynb`, `train_ocsvm.ipynb`, `train_gmm.ipynb`, and `train_autoencoder.ipynb`.
 - [ ] Frozen alert threshold $\tau^*$ recorded from validation sweep before single-pass test evaluation *(Fatima – 5 Dec)*.
 - [ ] Final test metrics reported under frozen $\tau^*$ *(Fatima – 5 Dec)*.
 - [ ] Explanation module implemented and tested on at least one anomalous observation with non-causal disclaimer *(Wissal – 3–6 Dec)*.

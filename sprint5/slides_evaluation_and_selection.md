@@ -28,11 +28,11 @@
 4. **CPU Latency (15%)** — `< 20 ms/sample` real-time Streamlit constraint.
 5. **Explainability (10%)** — ranked deviating features (Section 8.2).
 
-### Slide 5: Cross-Model Validation Comparison (3/4 Completed)
-- **One-Class SVM (Iman):** `PR-AUC = 0.4013`, `ROC-AUC = 0.9275`, `Rec@10%FAR = 76.47%`, `0.178 ms` (**Provisional #1**, MCDA `8.74/10`).
-- **Isolation Forest (Naila):** `PR-AUC = 0.1237`, `ROC-AUC = 0.8079`, `Rec@10%FAR = 41.18%`, `16.077 ms`.
-- **Autoencoder (Liliana):** `PR-AUC = 0.1005`, `ROC-AUC = 0.6803`, `Rec@10%FAR = 31.37%`, `0.225 ms`.
-- **LOF (Fatima):** *Merge on 4 Dec meeting.*
+### Slide 5: Cross-Model Validation Comparison (4 Completed Detectors)
+- **One-Class SVM (Iman):** `PR-AUC = 0.4013`, `ROC-AUC = 0.9275`, `Rec@10%FAR = 76.47%`, `0.123 ms` (**Rank #1**, MCDA `8.74/10`).
+- **Gaussian Mixture (GMM) (Iman):** `PR-AUC = 0.3698`, `ROC-AUC = 0.8821`, `Rec@10%FAR = 68.63%`, `0.164 ms` (**Rank #2**, MCDA `7.89/10`).
+- **Isolation Forest (Naila):** `PR-AUC = 0.1237`, `ROC-AUC = 0.8079`, `Rec@10%FAR = 41.18%`, `13.787 ms`.
+- **Autoencoder (Liliana):** `PR-AUC = 0.1005`, `ROC-AUC = 0.6803`, `Rec@10%FAR = 31.37%`, `0.126 ms`.
 - **Visuals:** `sprint4/figures/01_cross_model_roc_pr_validation.png` & `sprint4/figures/03_mcda_weighted_scores.png`
 
 ### Slide 6: Conclusion, Limitations & Future Work (Section 16)
