@@ -1,19 +1,25 @@
 {
   "algorithm": "Isolation Forest",
-  "selected_setting": "Setting 1 (Auto Baseline)",
+  "selected_setting": "Setting 4 (Production Ensemble 300)",
+  "selection_split": "validation",
   "hyperparameters": {
-    "n_estimators": 100,
-    "max_samples": "auto",
-    "contamination": "auto",
-    "description": "Broad sensitivity baseline; captures high recall with higher false alarms."
+    "n_estimators": 300,
+    "max_samples": 512,
+    "contamination": 0.08,
+    "description": "High-capacity 300-tree ensemble; strongest PR-AUC and ROC-AUC on validation."
   },
-  "metrics": {
-    "recall": 0.8627450980392157,
-    "precision": 0.09586056644880174,
-    "far": 0.2864044168391994,
-    "roc_auc": 0.8677789956562335,
-    "pr_auc": 0.16776940703387108
+  "validation_metrics": {
+    "recall": 0.37254901960784315,
+    "precision": 0.12837837837837837,
+    "far": 0.08902691511387163,
+    "specificity": 0.9109730848861284,
+    "f1_failure": 0.19095477386934673,
+    "roc_auc": 0.8079135035656775,
+    "pr_auc": 0.12367901365070094,
+    "latency_ms": 16.833
   },
-  "optimal_cost_threshold": -0.01698565335517306,
-  "artifact_file": "isolation_forest_best.joblib"
+  "exploratory_validation_cost_threshold": -0.0766985092040327,
+  "artifact_file": "isolation_forest_best.joblib",
+  "validation_scores_file": "scores/iforest_scores_validation.csv",
+  "test_scores_file": "scores/iforest_scores_test.csv"
 }

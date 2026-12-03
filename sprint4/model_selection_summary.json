@@ -1,0 +1,53 @@
+{
+  "validation_benchmark": [
+    {
+      "Model": "One-Class SVM (Iman)",
+      "ROC_AUC": 0.9275,
+      "PR_AUC": 0.4013,
+      "Best_F1": 0.4737,
+      "BestF1_Recall": 0.5294,
+      "BestF1_Prec": 0.4286,
+      "BestF1_FAR": 0.0248,
+      "Rec_at_FAR5": 0.6471,
+      "Rec_at_FAR10": 0.7647,
+      "Latency_ms": 0.123
+    },
+    {
+      "Model": "Gaussian Mixture (GMM) (Iman)",
+      "ROC_AUC": 0.8821,
+      "PR_AUC": 0.3698,
+      "Best_F1": 0.3889,
+      "BestF1_Recall": 0.4118,
+      "BestF1_Prec": 0.3684,
+      "BestF1_FAR": 0.0248,
+      "Rec_at_FAR5": 0.5294,
+      "Rec_at_FAR10": 0.6863,
+      "Latency_ms": 0.164
+    },
+    {
+      "Model": "Isolation Forest (Naila)",
+      "ROC_AUC": 0.8079,
+      "PR_AUC": 0.1237,
+      "Best_F1": 0.2059,
+      "BestF1_Recall": 0.2745,
+      "BestF1_Prec": 0.1647,
+      "BestF1_FAR": 0.049,
+      "Rec_at_FAR5": 0.2745,
+      "Rec_at_FAR10": 0.4118,
+      "Latency_ms": 13.787
+    },
+    {
+      "Model": "Autoencoder (Liliana)",
+      "ROC_AUC": 0.6803,
+      "PR_AUC": 0.1005,
+      "Best_F1": 0.169,
+      "BestF1_Recall": 0.1176,
+      "BestF1_Prec": 0.3,
+      "BestF1_FAR": 0.0097,
+      "Rec_at_FAR5": 0.1961,
+      "Rec_at_FAR10": 0.3137,
+      "Latency_ms": 0.126
+    }
+  ],
+  "models_evaluated": 4
+}

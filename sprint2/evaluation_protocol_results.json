@@ -1,22 +1,33 @@
 {
-  "protocol_version": "2.0-Formal",
+  "protocol_version": "2.1-LeakageFree",
   "random_state": 42,
-  "training_samples": 6763,
-  "testing_samples": 1500,
-  "test_failures": 51,
+  "split_strategy": "70% train (normal-only) / 15% validation / 15% held-out test (stratified)",
+  "training_samples_normal_only": 6763,
+  "validation_samples": 1500,
+  "validation_failures": 51,
+  "held_out_test_samples": 1500,
+  "held_out_test_failures": 51,
+  "baseline_evaluation_split": "validation",
   "metrics": {
-    "recall": 0.8627,
-    "precision": 0.0959,
-    "false_alarm_rate": 0.2864,
-    "f1_failure": 0.1725,
-    "roc_auc": 0.8678,
-    "pr_auc": 0.1678
+    "recall": 0.7255,
+    "precision": 0.073,
+    "specificity": 0.6756,
+    "false_alarm_rate": 0.3244,
+    "f1_failure": 0.1326,
+    "macro_f1": 0.4672,
+    "accuracy": 0.6773,
+    "roc_auc": 0.786,
+    "pr_auc": 0.1016,
+    "tp": 37,
+    "fp": 470,
+    "fn": 14,
+    "tn": 979
   },
-  "failure_mode_recall": {
-    "TWF": 0.75,
-    "HDF": 0.889,
+  "failure_mode_recall_validation": {
+    "TWF": 0.4,
+    "HDF": 0.708,
     "PWF": 1.0,
-    "OSF": 0.8,
-    "RNF": 0.0
+    "OSF": 0.833,
+    "RNF": 0.5
   }
 }
