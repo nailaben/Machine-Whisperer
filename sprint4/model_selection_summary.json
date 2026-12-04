@@ -13,6 +13,19 @@
       "Latency_ms": 0.123
     },
     {
+      "Model": "Local Outlier Factor (LOF) (Fatima)",
+      "ROC_AUC": 0.8988,
+      "PR_AUC": 0.385,
+      "Best_F1": 0.3797,
+      "BestF1_Recall": 0.2941,
+      "BestF1_Prec": 0.5357,
+      "BestF1_FAR": 0.009,
+      "Rec_at_FAR5": 0.5294,
+      "Rec_at_FAR10": 0.7647,
+      "Latency_ms": 22.883,
+      "Latency_note": "Indicative only; 5 calls on current environment; remeasure with same benchmark settings"
+    },
+    {
       "Model": "Gaussian Mixture (GMM) (Iman)",
       "ROC_AUC": 0.8821,
       "PR_AUC": 0.3698,
@@ -49,5 +62,6 @@
       "Latency_ms": 0.126
     }
   ],
-  "models_evaluated": 4
+  "models_evaluated": 5,
+  "notes": "LOF metrics added from saved validation scores. Latency is indicative (5 calls) and not directly comparable with the 500-call measurements for other models."
 }
