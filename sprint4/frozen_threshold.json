@@ -1,0 +1,11 @@
+{
+  "model": "ocsvm",
+  "far_cap": 0.05,
+  "threshold": -0.2489298107524287,
+  "chosen_on": "validation",
+  "val_recall": 0.6470588235294118,
+  "val_precision": 0.3235294117647059,
+  "val_far": 0.047619047619047616,
+  "val_TP": 33,
+  "val_FP": 69
+}
