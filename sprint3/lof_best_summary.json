@@ -1,0 +1,17 @@
+{
+  "algorithm": "Local Outlier Factor",
+  "selected_setting": "Setting 36 (no_type, n_neighbors=30, metric=manhattan)",
+  "hyperparameters": {
+    "features": "no_type",
+    "n_neighbors": 30,
+    "metric": "manhattan",
+    "contamination": "auto",
+    "novelty": true
+  },
+  "validation_metrics": {
+    "recall": 0.0784313725490196,
+    "precision": 0.8,
+    "roc_auc": 0.8987807683459857,
+    "pr_auc": 0.3849627394665062
+  }
+}
