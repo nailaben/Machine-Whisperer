@@ -1,10 +1,17 @@
 from pathlib import Path
 import base64
-import math
+import sys
+
+import pandas as pd
 
 import streamlit as st
 
 STYLING = Path(__file__).parent / "styling"
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from sprint4.deployment.final_model import THRESHOLD, predict_anomalies
 
 st.set_page_config(page_title="Machine Whisperer", layout="wide")
 
@@ -92,8 +99,6 @@ RANGE_SIGMA = 1.5
 for _c in FEATURES.values():
     _c["typ"] = (_c["mean"] - RANGE_SIGMA * _c["std"], _c["mean"] + RANGE_SIGMA * _c["std"])
 
-ANOMALY_THRESHOLD = 0.5  # score at or above this = anomaly
-
 DEFAULTS = {
     "ptype": "M",
     **{k: None for k in FEATURES},  # empty fields at start
@@ -114,17 +119,20 @@ st.session_state.setdefault("result", None)
 # ANALYSIS
 # ==============================
 
-def anomaly_score(z_scores, ptype):
-    """Return an anomaly score between 0 (calm) and 1 (extreme).
-
-    PLACEHOLDER: a simple statistical score so the interface works.
-    Replace the body of this function with a call to your real model, e.g.:
-        return float(model.predict_proba(features)[0][1])
-    `z_scores` maps each reading to its distance from the usual value in
-    standard deviations, `ptype` is "L", "M" or "H".
-    """
-    mean_sq = sum(z * z for z in z_scores.values()) / len(z_scores)
-    return 1 - math.exp(-mean_sq / 3)
+def anomaly_score(ptype):
+    """Return the deployed OCSVM score and frozen-threshold decision."""
+    values = {key: st.session_state[key] for key in FEATURES}
+    raw = pd.DataFrame([{
+        "Type": ptype,
+        "Air temperature [K]": FEATURES["air"]["units"][st.session_state["unit_air"]](values["air"]),
+        "Process temperature [K]": FEATURES["process"]["units"][st.session_state["unit_process"]](values["process"]),
+        "Rotational speed [rpm]": FEATURES["rpm"]["units"][st.session_state["unit_rpm"]](values["rpm"]),
+        "Torque [Nm]": FEATURES["torque"]["units"][st.session_state["unit_torque"]](values["torque"]),
+        "Tool wear [min]": FEATURES["wear"]["units"][st.session_state["unit_wear"]](values["wear"]),
+    }])
+    prediction = predict_anomalies(raw).iloc[0]
+    score = float(prediction["anomaly_score"])
+    return score, bool(prediction["is_anomaly"])
 
 
 def analyse():
@@ -146,9 +154,9 @@ def analyse():
         )
 
     ptype = st.session_state["ptype"]
-    score = anomaly_score({r["key"]: r["z"] for r in rows}, ptype)
+    score, is_anomaly = anomaly_score(ptype)
     top = sorted(rows, key=lambda r: abs(r["z"]), reverse=True)[:3]
-    return dict(score=score, top=top, ptype=ptype, n=len(rows))
+    return dict(score=score, is_anomaly=is_anomaly, top=top, ptype=ptype, n=len(rows))
 
 
 def reset_values():
@@ -277,7 +285,7 @@ def results():
         return
 
     score = r["score"]
-    status = "ok" if score < ANOMALY_THRESHOLD else "out"
+    status = "out" if r["is_anomaly"] else "ok"
     word = "NORMAL" if status == "ok" else "ANOMALY"
     note = (
         "Readings are within the usual operating pattern."
@@ -301,12 +309,10 @@ def results():
         with st.container(border=True, key="res_score"):
             st.markdown(
                 '<div class="fc-label">Anomaly score</div>'
-                f'<div class="rs-score"><span class="rs-score-num {status}">{score:.2f}</span>'
-                '<span class="rs-score-of">out of 1.00</span></div>'
-                '<div class="rs-track"><div class="rs-tick"></div>'
-                f'<div class="rs-dot {status}" style="left:{score * 100:.1f}%"></div></div>'
-                '<div class="rs-scale"><span>0 · calm</span><span>0.50 · inspect</span>'
-                '<span>1 · extreme</span></div>',
+                f'<div class="rs-score"><span class="rs-score-num {status}">{score:.3f}</span>'
+                f'<span class="rs-score-of">threshold {THRESHOLD:.3f}</span></div>'
+                '<div class="rs-scale"><span>OCSVM anomaly score</span>'
+                '<span>Higher score indicates greater anomaly</span></div>',
                 unsafe_allow_html=True,
             )
 
