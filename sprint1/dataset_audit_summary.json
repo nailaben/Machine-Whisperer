@@ -1,0 +1,58 @@
+{
+  "shape": [
+    10000,
+    14
+  ],
+  "missing_values_total": 0,
+  "duplicate_rows": 0,
+  "duplicate_udi": 0,
+  "type_counts": {
+    "L": 6000,
+    "M": 2997,
+    "H": 1003
+  },
+  "machine_failure_counts": {
+    "0": 9661,
+    "1": 339
+  },
+  "failure_rate": 0.0339,
+  "failure_modes": {
+    "TWF": 46,
+    "HDF": 115,
+    "PWF": 95,
+    "OSF": 98,
+    "RNF": 19
+  },
+  "numeric_ranges": {
+    "Air temperature [K]": {
+      "min": 295.3,
+      "max": 304.5,
+      "mean": 300.0,
+      "std": 2.0
+    },
+    "Process temperature [K]": {
+      "min": 305.7,
+      "max": 313.8,
+      "mean": 310.01,
+      "std": 1.48
+    },
+    "Rotational speed [rpm]": {
+      "min": 1168.0,
+      "max": 2886.0,
+      "mean": 1538.78,
+      "std": 179.28
+    },
+    "Torque [Nm]": {
+      "min": 3.8,
+      "max": 76.6,
+      "mean": 39.99,
+      "std": 9.97
+    },
+    "Tool wear [min]": {
+      "min": 0.0,
+      "max": 253.0,
+      "mean": 107.95,
+      "std": 63.65
+    }
+  }
+}

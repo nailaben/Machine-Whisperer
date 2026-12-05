@@ -1,0 +1,15 @@
+feature,description,type,unit,range,role
+UDI,Row identifier (1 to 10000),int,-,1 to 10000,Identifier: dropped
+Product ID,Product code: quality letter + serial number,text,-,unique values,Identifier: dropped
+Type,"Product quality variant (L, M, H)",categorical,-,"L, M, H",Categorical feature: encoded
+Air temperature [K],Temperature of the surroundings,float,K,295.3 to 304.5,Numeric feature: scaled
+Process temperature [K],Temperature of the process,float,K,305.7 to 313.8,Numeric feature: scaled
+Rotational speed [rpm],Rotational speed of the tool,int,rpm,1168 to 2886,Numeric feature: scaled
+Torque [Nm],Torque applied,float,Nm,3.8 to 76.6,Numeric feature: scaled
+Tool wear [min],Cumulated usage time of the tool,int,min,0 to 253,Numeric feature: scaled
+Machine failure,"1 if the machine failed, else 0",int (0/1),-,"0, 1","Label: select normal rows, evaluate, set threshold"
+TWF,Tool wear failure,int (0/1),-,"0, 1","Failure cause: not a feature (leakage), error analysis only"
+HDF,Heat dissipation failure,int (0/1),-,"0, 1","Failure cause: not a feature (leakage), error analysis only"
+PWF,Power failure,int (0/1),-,"0, 1","Failure cause: not a feature (leakage), error analysis only"
+OSF,Overstrain failure,int (0/1),-,"0, 1","Failure cause: not a feature (leakage), error analysis only"
+RNF,Random failure,int (0/1),-,"0, 1","Failure cause: not a feature (leakage), error analysis only"

@@ -1,0 +1,56 @@
+{
+  "source": "AI4I 2020 dataset, all rows (normal and failure)",
+  "n_rows": 10000,
+  "reject_if_outside": [
+    {
+      "feature": "Air temperature [K]",
+      "unit": "K",
+      "min": 295.3,
+      "max": 304.5
+    },
+    {
+      "feature": "Process temperature [K]",
+      "unit": "K",
+      "min": 305.7,
+      "max": 313.8
+    },
+    {
+      "feature": "Rotational speed [rpm]",
+      "unit": "rpm",
+      "min": 1168.0,
+      "max": 2886.0
+    },
+    {
+      "feature": "Torque [Nm]",
+      "unit": "Nm",
+      "min": 3.8,
+      "max": 76.6
+    },
+    {
+      "feature": "Tool wear [min]",
+      "unit": "min",
+      "min": 0.0,
+      "max": 253.0
+    }
+  ],
+  "allowed_type": [
+    "L",
+    "M",
+    "H"
+  ],
+  "warn_if_outside": [
+    {
+      "quantity": "Temperature difference [K]",
+      "unit": "K",
+      "min": 7.599999999999966,
+      "max": 12.100000000000023
+    },
+    {
+      "quantity": "Power [W]",
+      "unit": "W",
+      "min": 1148.4,
+      "max": 10469.9
+    }
+  ],
+  "required": "all six inputs (Type and the five parameters) must be provided, numeric and finite"
+}
