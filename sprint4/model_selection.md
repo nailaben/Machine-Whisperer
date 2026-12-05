@@ -3,7 +3,7 @@
 **Project:** Machine Whisperer – Predictive Maintenance via Anomaly Detection  
 **Sprint:** Sprint 4 – Model Selection and Deployment (4 – 6 Dec 2026)  
 **Author:** Naila | **Benchmark Notebook:** [`model_selection_benchmark.ipynb`](model_selection_benchmark.ipynb)
-**Status:** **Naila's provisional selection (4 Dec 2026): One-Class SVM (OCSVM).** LOF validation scores have now been compared at matched FAR limits; review the evidence below before treating this as a final selection.
+**Status:** **FINAL SELECTION: One-Class SVM (OCSVM), confirmed 5 Dec 2026.** Model selection and threshold freezing used validation data; held-out test results are reported separately.
 
 ---
 
@@ -29,7 +29,7 @@ Under our leakage-free semi-supervised evaluation protocol (`sprint2/evaluation_
 
 | Model (Lead) | Selected Validation Config | ROC-AUC | PR-AUC | Best Val F1 | Rec @ Best F1 | FAR @ Best F1 | Rec @ FAR <= 5% | Rec @ FAR <= 10% | CPU Latency |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| **One-Class SVM** (Iman) | `Setting 4 (rbf, nu=0.001, gamma=0.01)` | **0.9275** | **0.4013** | **0.4737** | **52.94%** | **2.48%** | **64.71%** | **76.47%** | **0.123 ms** |
+| **One-Class SVM — FINAL** (Iman) | `Setting 4 (rbf, nu=0.001, gamma=0.01)` | **0.9275** | **0.4013** | **0.4737** | **52.94%** | **2.48%** | **64.71%** | **76.47%** | **0.123 ms** |
 | **Local Outlier Factor (LOF)** (Fatima) | `Setting 36 (no_type, n_neighbors=30, metric=manhattan)` | 0.8988 | 0.3850 | 0.3797 | 29.41% | 0.90% | 52.94% | 76.47% | 22.883 ms* |
 | **Gaussian Mixture (GMM)** (Iman) | `Setting 59 (raw_no_type, K=6, full, reg=0.03)` | 0.8821 | 0.3698 | 0.3889 | 41.18% | 2.48% | 52.94% | 68.63% | 0.164 ms |
 | **Isolation Forest** (Naila) | `Setting 4 (300 trees, samples=512, contam=0.08)` | 0.8079 | 0.1237 | 0.2059 | 27.45% | 4.90% | 27.45% | 41.18% | 13.787 ms |
@@ -55,13 +55,13 @@ Under our leakage-free semi-supervised evaluation protocol (`sprint2/evaluation_
 
 ---
 
-## 5. MCDA Ranking & 4–8 December Handover Plan
-- **Provisional lead:** **One-Class SVM** (`8.74 / 10` in the original four-model MCDA) — highest PR-AUC among the five table rows (`0.4013`), `ROC-AUC = 0.9275`, `76.47%` recall at `10% FAR`, and `0.123 ms` CPU latency (`11` support vectors). LOF ties its recall near 10% FAR but has lower PR-AUC and indicative latency above the `20 ms` budget. Remeasure LOF consistently and complete its explainability assessment before final lock.
-- **Rank 2 (Strong Density Alternative):** **Gaussian Mixture (GMM)** (`7.89 / 10`) — `PR-AUC = 0.3698`, `ROC-AUC = 0.8821`, `68.63%` recall at `10% FAR`, `0.164 ms` latency.
-- **Rank 3 (Tree Fallback):** **Isolation Forest** (`6.14 / 10`) — `ROC-AUC = 0.8079`, `PR-AUC = 0.1237`, `13.787 ms` latency.
-- **Rank 4:** **Autoencoder (`AE_04`)** (`6.09 / 10`) — `0.126 ms` forward pass and native residual explainability, limited by `bottleneck=2` capacity (`PR-AUC = 0.1005`).
-- **Final Lock & Handover (Dec 4–8):**
-  - **4 Dec (provisional decision):** Naila prefers One-Class SVM based on the highest PR-AUC among the compared OCSVM, LOF and GMM results (`0.4013` vs. `0.3850` and `0.3698`) and stronger recall near the 5% FAR cap. The original MCDA rank and cross-model plots excluded LOF, so the score `8.74/10` is not a fully LOF-inclusive ranking. Liliana: prepare the OCSVM deployment model with its matching scaler and model card, pending final lock; verify inference features and preprocessing match training.
-  - **5 Dec:** Fatima runs `threshold_study.ipynb` on validation, freezes $\tau^*$, reports held-out test metrics; Iman runs `error_analysis.ipynb`.
-  - **6 Dec:** Wissal integrates final model + $\tau^*$ + Section 8.2 explanations into `app.py` and deploys.
-  - **7–8 Dec:** Team cleans notebooks, Fatima compiles final PDF & master PPTX, Naila verifies 8-point checklist & submits on Moodle (**8 Dec**).
+## 5. Final Selection and Rationale
+- **Final selected model: One-Class SVM (OCSVM), RBF, `nu=0.001`, `gamma=0.01`.** It has the strongest validation PR-AUC (`0.4013`) of the five compared models, the strongest recall under the 5% false-alarm cap (`64.71%`), and low measured inference latency (`0.123 ms/sample`). At the 10% FAR cap it ties LOF on recall (`76.47%`), while LOF has lower PR-AUC (`0.3850`) and indicative latency of `22.883 ms`, above the 20 ms target. The test set was not used to choose the model or threshold.
+- **Held-out test results at the frozen validation threshold:** threshold `-0.2489298107524287`; ROC-AUC `0.9384`, PR-AUC `0.4567`, recall `56.86%`, precision `31.18%`, F1 `0.4028`, and FAR `4.42%` (below the 5% cap). These results support the choice for anomaly screening while documenting that 22 of 51 failures were missed.
+- The original four-model MCDA score (`8.74/10`) remains a historical four-model result, not a five-model ranking.
+- **Alternatives:** GMM remains the strongest density-based alternative (`PR-AUC = 0.3698`, `ROC-AUC = 0.8821`); Isolation Forest and Autoencoder remain documented fallbacks. The legacy four-model MCDA scores are historical and are not used as a complete five-model ranking.
+
+## 6. Remaining Handover Plan (Dec 6–8)
+- **6 Dec:** Wissal verifies the integrated app, completes the Section 8.2 explanation and non-causal disclaimer, then prepares deployment and demo video.
+- **7 Dec:** Team reruns notebooks and finalizes dependencies; Fatima compiles the final PDF and master PPTX.
+- **8 Dec:** Naila completes the checklist and submits the deliverables on Moodle.

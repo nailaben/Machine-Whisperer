@@ -9,12 +9,12 @@
 | Dataset | AI4I 2020 Predictive Maintenance |
 | Model | One-Class Support Vector Machine (OCSVM) |
 | Kernel | RBF |
-| Status | Provisional deployment candidate |
+| Status | **Final selected model for project deployment (5 Dec 2026)** |
 | Framework | Scikit-learn |
 
 The model identifies potentially anomalous machine operating conditions from sensor measurements. It is trained using normal observations only.
 
-**Important:** OCSVM is the provisional candidate documented by the model-selection stage. Final model selection remains subject to the team's final validation and handover.
+**Selection decision:** OCSVM is the project's final selected anomaly detector, based on validation comparison across five models and a threshold selected under a 5% false-alarm constraint. The independent held-out test results are reported below and were not used to select or tune the model.
 
 ## 2. Intended Use
 
@@ -124,9 +124,9 @@ The threshold is loaded from `sprint4/frozen_threshold.json`. It is not recalcul
 
 ## 8. Validation and Test Performance
 
-### 8.1 Provisional Model-Selection Benchmark
+### 8.1 Validation Model-Selection Benchmark
 
-The provisional model-selection report records:
+The final model-selection report records:
 
 | Metric | Value |
 |---|---:|
@@ -137,7 +137,7 @@ The provisional model-selection report records:
 | Recall at FAR ≤ 10% | 76.47% |
 | Indicative CPU latency | 0.123 ms |
 
-These values come from the model-selection benchmark and represent its provisional evaluation.
+These values come from the validation benchmark and were used for model selection. The original four-model MCDA score is not treated as a five-model ranking.
 
 The latency is an indicative benchmark result, not a production service-level guarantee.
 
@@ -203,7 +203,7 @@ Verification results:
 - Performance may change when the model encounters operating conditions not represented in the training dataset.
 - The model may generate false alarms and miss actual failures.
 - The test recall is 56.86%, meaning some failures remain undetected.
-- The provisional model choice must still be confirmed by the team.
+- The test recall shows that some failures will be missed; the selected model supports anomaly screening and decision support, not autonomous failure diagnosis.
 - The model should be monitored and periodically reassessed when new operating data becomes available.
 
 ## 11. Handover Status
@@ -217,7 +217,7 @@ The following deployment tasks have been completed locally:
 - Verified deployment scores against the original validation scores.
 - Documented the held-out test results.
 
-The remaining handover item is confirmation of the final model selection by the team and integration into the final application.
+The final model selection, threshold, held-out test evaluation, deployment pipeline, and Streamlit inference integration are complete. Remaining app verification, hosting, demo recording, and academic submission work is tracked in the Sprint 5 checklist.
 
 ## 12. Artifact Inventory
 
@@ -234,4 +234,4 @@ The remaining handover item is confirmation of the final model selection by the 
 
 ---
 
-**Document status:** Provisional deployment candidate — threshold integration and local verification completed; awaiting final team model-selection confirmation.
+**Document status:** Final selected model — validation-based selection and threshold frozen; held-out test evaluation reported; deployment and Streamlit inference integration implemented. See Sprint 5 checklist for remaining app verification and submission work.
