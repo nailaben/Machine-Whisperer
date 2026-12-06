@@ -111,7 +111,6 @@ for k, v in DEFAULTS.items():
     st.session_state.setdefault(k, v)
     st.session_state[k] = st.session_state[k]
 st.session_state.setdefault("checked", {})
-st.session_state.setdefault("missing", False)
 st.session_state.setdefault("result", None)
 st.session_state.setdefault("demo_mode", False)
 st.session_state.setdefault("alarm_played_for_result", None)
@@ -164,48 +163,58 @@ def analyse():
 def reset_values():
     st.session_state.update(DEFAULTS)
     st.session_state["checked"] = {}
-    st.session_state["missing"] = False
     st.session_state["result"] = None
     st.session_state["demo_mode"] = False
     st.session_state["alarm_played_for_result"] = None
 
 
-def load_demo_data():
-    """Fill realistic nominal sensor values so users can try the app quickly."""
-    demo_values = {
+DEMO_CASES = {
+    "Normal operation": {
         "ptype": "M",
         "air": 300.0,
         "process": 310.0,
         "rpm": 1540.0,
         "torque": 40.0,
         "wear": 108.0,
-    }
+    },
+    "High tool wear": {
+        "ptype": "M", "air": 300.0, "process": 310.0,
+        "rpm": 1540.0, "torque": 40.0, "wear": 250.0,
+    },
+    "High torque and low speed": {
+        "ptype": "L", "air": 300.0, "process": 310.0,
+        "rpm": 1100.0, "torque": 65.0, "wear": 180.0,
+    },
+    "High temperature": {
+        "ptype": "H", "air": 304.0, "process": 315.0,
+        "rpm": 1540.0, "torque": 40.0, "wear": 108.0,
+    },
+}
+
+
+def load_demo_data(case_name="Normal operation"):
+    """Fill a preset sensor scenario so users can try the app quickly."""
+    demo_values = DEMO_CASES[case_name]
     for key, value in demo_values.items():
         st.session_state[key] = value
     for key, config in FEATURES.items():
         st.session_state[f"unit_{key}"] = next(iter(config["units"]))
     st.session_state["checked"] = {}
-    st.session_state["missing"] = False
     st.session_state["demo_mode"] = True
     st.session_state["result"] = None
     st.session_state["alarm_played_for_result"] = None
 
 
-def load_demo_and_inspect():
-    load_demo_data()
-    st.session_state["checked"] = {
-        key: (st.session_state[key], st.session_state[f"unit_{key}"])
-        for key in FEATURES
-    }
+def load_demo_and_inspect(case_name="Normal operation"):
+    load_demo_data(case_name)
     st.session_state["demo_mode"] = False
-    st.session_state["result"] = analyse()
+    update_live_result()
 
 
-def run_inspection():
+def update_live_result():
     values = {k: st.session_state[k] for k in FEATURES}
     if any(v is None for v in values.values()):
         st.session_state["checked"] = {}
-        st.session_state["missing"] = True
         st.session_state["result"] = None
         st.session_state["demo_mode"] = False
         st.session_state["alarm_played_for_result"] = None
@@ -213,7 +222,6 @@ def run_inspection():
         st.session_state["checked"] = {
             k: (v, st.session_state[f"unit_{k}"]) for k, v in values.items()
         }
-        st.session_state["missing"] = False
         st.session_state["result"] = analyse()
         st.session_state["alarm_played_for_result"] = None
 
@@ -235,6 +243,7 @@ def type_card():
             horizontal=True,
             format_func=lambda t: f"{t}\n\n{TYPES[t]}",
             label_visibility="collapsed",
+            on_change=update_live_result,
         )
 
 
@@ -270,19 +279,18 @@ def feature_card(key):
             format="%g",
             placeholder="Enter value",
             label_visibility="collapsed",
+            on_change=update_live_result,
         )
         col_unit.selectbox(
             "Unit",
             list(c["units"]),
             key=f"unit_{key}",
             label_visibility="collapsed",
+            on_change=update_live_result,
         )
 
 
 def measurements():
-    head, reset = st.columns([8, 1.2], vertical_alignment="bottom")
-    reset.button("Reset", key="btn_reset", on_click=reset_values, use_container_width=True)
-
     row1 = st.columns(3)
     with row1[0]:
         type_card()
@@ -299,20 +307,21 @@ def measurements():
     with row2[2]:
         feature_card("wear")
 
-    btn_col, info_col = st.columns([1.3, 4], vertical_alignment="center")
-    with btn_col:
-        st.button(
-            "Run inspection", key="run", type="primary",
-            icon=":material/monitor_heart:", on_click=run_inspection,
-        )
-    with info_col:
-        st.button(
-            "Try normal example", key="btn_demo", icon=":material/science:",
-            on_click=load_demo_and_inspect,
-        )
+    demo_col, case_col, reset_col = st.columns([1.3, 1.5, 0.8], vertical_alignment="center")
+    demo_col.button(
+        "Try example", key="btn_demo", icon=":material/science:",
+        on_click=load_demo_and_inspect,
+        args=(st.session_state.get("demo_case", "Normal operation"),),
+        use_container_width=True,
+    )
+    case_col.selectbox(
+        "Example scenario", list(DEMO_CASES), key="demo_case",
+        label_visibility="collapsed", on_change=load_demo_and_inspect,
+    )
+    reset_col.button("Reset", key="btn_reset", on_click=reset_values, use_container_width=True)
 
-    if st.session_state["missing"]:
-        st.warning("Fill in all five readings first.")
+    if st.session_state["result"] is None:
+        st.caption("Enter all five readings to see the analysis update automatically.")
 
 
 # ==============================
@@ -389,7 +398,14 @@ def results():
     else:
         st.success("No anomaly detected in these readings.")
     if r["is_anomaly"] and st.session_state["alarm_played_for_result"] != r:
-        st.audio((STYLING / "inspection_alarm.wav").read_bytes(), format="audio/wav", autoplay=True)
+        # Play the alert automatically without leaving a native audio player in the UI.
+        alarm_b64 = base64.b64encode((STYLING / "inspection_alarm.wav").read_bytes()).decode("ascii")
+        st.markdown(
+            f'''<audio autoplay>
+                <source src="data:audio/wav;base64,{alarm_b64}" type="audio/wav">
+            </audio>''',
+            unsafe_allow_html=True,
+        )
         st.session_state["alarm_played_for_result"] = r
 
 
