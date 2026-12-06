@@ -113,6 +113,8 @@ for k, v in DEFAULTS.items():
 st.session_state.setdefault("checked", {})
 st.session_state.setdefault("missing", False)
 st.session_state.setdefault("result", None)
+st.session_state.setdefault("demo_mode", False)
+st.session_state.setdefault("alarm_played_for_result", None)
 
 
 # ==============================
@@ -164,6 +166,39 @@ def reset_values():
     st.session_state["checked"] = {}
     st.session_state["missing"] = False
     st.session_state["result"] = None
+    st.session_state["demo_mode"] = False
+    st.session_state["alarm_played_for_result"] = None
+
+
+def load_demo_data():
+    """Fill realistic nominal sensor values so users can try the app quickly."""
+    demo_values = {
+        "ptype": "M",
+        "air": 300.0,
+        "process": 310.0,
+        "rpm": 1540.0,
+        "torque": 40.0,
+        "wear": 108.0,
+    }
+    for key, value in demo_values.items():
+        st.session_state[key] = value
+    for key, config in FEATURES.items():
+        st.session_state[f"unit_{key}"] = next(iter(config["units"]))
+    st.session_state["checked"] = {}
+    st.session_state["missing"] = False
+    st.session_state["demo_mode"] = True
+    st.session_state["result"] = None
+    st.session_state["alarm_played_for_result"] = None
+
+
+def load_demo_and_inspect():
+    load_demo_data()
+    st.session_state["checked"] = {
+        key: (st.session_state[key], st.session_state[f"unit_{key}"])
+        for key in FEATURES
+    }
+    st.session_state["demo_mode"] = False
+    st.session_state["result"] = analyse()
 
 
 def run_inspection():
@@ -172,12 +207,15 @@ def run_inspection():
         st.session_state["checked"] = {}
         st.session_state["missing"] = True
         st.session_state["result"] = None
+        st.session_state["demo_mode"] = False
+        st.session_state["alarm_played_for_result"] = None
     else:
         st.session_state["checked"] = {
             k: (v, st.session_state[f"unit_{k}"]) for k, v in values.items()
         }
         st.session_state["missing"] = False
         st.session_state["result"] = analyse()
+        st.session_state["alarm_played_for_result"] = None
 
 
 # ==============================
@@ -268,8 +306,10 @@ def measurements():
             icon=":material/monitor_heart:", on_click=run_inspection,
         )
     with info_col:
-        r = st.session_state["result"]
-      
+        st.button(
+            "Try normal example", key="btn_demo", icon=":material/science:",
+            on_click=load_demo_and_inspect,
+        )
 
     if st.session_state["missing"]:
         st.warning("Fill in all five readings first.")
@@ -288,9 +328,9 @@ def results():
     status = "out" if r["is_anomaly"] else "ok"
     word = "NORMAL" if status == "ok" else "ANOMALY"
     note = (
-        "Readings are within the usual operating pattern."
+        "No anomaly was detected for these readings. Continue routine monitoring."
         if status == "ok"
-        else "Readings deviate from the usual operating pattern. Inspect the machine."
+        else "The readings are unusual. Inspect the machine and review the listed measurements."
     )
 
     st.markdown('<div class="fc-title res-title">Inspection result</div>', unsafe_allow_html=True)
@@ -335,6 +375,22 @@ def results():
                     '</div>'
                 )
             st.markdown(html, unsafe_allow_html=True)
+            st.caption(
+                "The listed parameters are the sensor readings furthest from their typical values; "
+                "they describe unusual measurements and do not prove a specific failure cause."
+            )
+
+    st.info(
+        "An ‘Inspect’ result is an anomaly screening alert, not confirmation that a machine failure "
+        "has occurred. A technician should review the measurements and machine context."
+    )
+    if r["is_anomaly"]:
+        st.error("Unusual sensor pattern detected. Verify the readings and inspect the equipment.")
+    else:
+        st.success("No anomaly detected in these readings.")
+    if r["is_anomaly"] and st.session_state["alarm_played_for_result"] != r:
+        st.audio((STYLING / "inspection_alarm.wav").read_bytes(), format="audio/wav", autoplay=True)
+        st.session_state["alarm_played_for_result"] = r
 
 
 # ==============================
@@ -342,6 +398,19 @@ def results():
 # ==============================
 
 load_css("style.css")
+st.markdown(
+    """<style>
+    [data-testid="stAlert"] { color: #f5f5f5; }
+    [data-testid="stAlert"] p { color: #f5f5f5 !important; }
+    [data-testid="stCaptionContainer"] p { color: #d8d8d8 !important; }
+    .st-key-btn_demo button {
+        background: #171717; border: 1px solid #e11d2e; color: #fff;
+        border-radius: 8px; font-weight: 650;
+    }
+    .st-key-btn_demo button:hover { border-color: #ff6876; color: #fff; }
+    </style>""",
+    unsafe_allow_html=True,
+)
 mode = sidebar()
 
 machine_b64 = base64.b64encode((STYLING / "picml.png").read_bytes()).decode()
