@@ -12,6 +12,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from sprint4.deployment.final_model import THRESHOLD, predict_anomalies
+from sprint4.deployment.failure_cause_model import predict_possible_failure_causes
 
 st.set_page_config(page_title="Machine Whisperer", layout="wide")
 
@@ -112,7 +113,6 @@ for k, v in DEFAULTS.items():
     st.session_state[k] = st.session_state[k]
 st.session_state.setdefault("checked", {})
 st.session_state.setdefault("result", None)
-st.session_state.setdefault("demo_mode", False)
 st.session_state.setdefault("alarm_played_for_result", None)
 
 
@@ -128,6 +128,39 @@ def anomaly_score(ptype):
         for key in FEATURES
     )
     return cached_anomaly_score(ptype, *base_values)
+
+
+@st.cache_data(show_spinner=False, max_entries=256)
+def cached_possible_causes_v3(ptype, air, process, rpm, torque, wear):
+    """Cache cause-pattern estimates for repeated identical readings (schema v2)."""
+    raw = pd.DataFrame([{
+        "Type": ptype,
+        "Air temperature [K]": air,
+        "Process temperature [K]": process,
+        "Rotational speed [rpm]": rpm,
+        "Torque [Nm]": torque,
+        "Tool wear [min]": wear,
+    }])
+    prediction = predict_possible_failure_causes(raw).iloc[0].to_dict()
+    # Normalize to the current display schema even if a module cache has old values.
+    cause_names = {
+        "TWF": "Tool wear failure",
+        "HDF": "Heat dissipation failure",
+        "PWF": "Power failure",
+        "OSF": "Overstrain failure",
+    }
+    prediction["possible_causes"] = [
+        {
+            "code": code,
+            "name": name,
+            "likelihood": float(prediction.get(f"{code}_score", 0.0)),
+            "threshold_supported": bool(
+                prediction.get(f"{code}_threshold_supported", False)
+            ),
+        }
+        for code, name in cause_names.items()
+    ]
+    return prediction
 
 
 @st.cache_data(show_spinner=False, max_entries=256)
@@ -173,58 +206,47 @@ def reset_values():
     st.session_state.update(DEFAULTS)
     st.session_state["checked"] = {}
     st.session_state["result"] = None
-    st.session_state["demo_mode"] = False
     st.session_state["alarm_played_for_result"] = None
+    st.session_state["scenario_preset"] = list(SCENARIO_PRESETS)[0]
 
 
-DEMO_CASES = {
+SCENARIO_PRESETS = {
     "Normal operation": {
-        "ptype": "M",
-        "air": 300.0,
-        "process": 310.0,
-        "rpm": 1540.0,
-        "torque": 40.0,
-        "wear": 108.0,
+        "ptype": "M", "air": 300.0, "process": 310.0,
+        "rpm": 1540.0, "torque": 40.0, "wear": 108.0,
     },
-    "Tool wear failure (TWF) — dataset example": {
+    "Tool wear failure (TWF)": {
         "ptype": "L", "air": 303.4, "process": 312.0,
         "rpm": 1521.0, "torque": 35.9, "wear": 215.0,
     },
-    "Heat dissipation failure (HDF) — dataset example": {
+    "Heat dissipation failure (HDF)": {
         "ptype": "L", "air": 302.2, "process": 310.6,
         "rpm": 1346.0, "torque": 47.5, "wear": 109.0,
     },
-    "Power failure (PWF) — dataset example": {
-        "ptype": "H", "air": 296.6, "process": 307.7,
-        "rpm": 1386.0, "torque": 62.3, "wear": 100.0,
+    "Power failure (PWF)": {
+        "ptype": "L", "air": 300.5, "process": 310.5,
+        "rpm": 2633.0, "torque": 12.2, "wear": 17.0,
     },
-    "Overstrain failure (OSF) — dataset example": {
+    "Overstrain failure (OSF)": {
         "ptype": "L", "air": 300.3, "process": 310.3,
         "rpm": 1362.0, "torque": 60.3, "wear": 206.0,
     },
-    "Random failure (RNF) — dataset example": {
+    "Random failure (RNF)": {
         "ptype": "L", "air": 301.7, "process": 310.9,
         "rpm": 1405.0, "torque": 46.4, "wear": 207.0,
     },
 }
 
 
-def load_demo_data(case_name="Normal operation"):
-    """Fill a preset sensor scenario so users can try the app quickly."""
-    demo_values = DEMO_CASES[case_name]
-    for key, value in demo_values.items():
-        st.session_state[key] = value
+def load_scenario_preset():
+    """Load selected readings as a starting point, then analyze them live."""
+    scenario = st.session_state["scenario_preset"]
+    if scenario not in SCENARIO_PRESETS:
+        return
+    values = SCENARIO_PRESETS[scenario]
+    st.session_state.update(values)
     for key, config in FEATURES.items():
         st.session_state[f"unit_{key}"] = next(iter(config["units"]))
-    st.session_state["checked"] = {}
-    st.session_state["demo_mode"] = True
-    st.session_state["result"] = None
-    st.session_state["alarm_played_for_result"] = None
-
-
-def load_demo_and_inspect(case_name="Normal operation"):
-    load_demo_data(case_name)
-    st.session_state["demo_mode"] = False
     update_live_result()
 
 
@@ -233,7 +255,6 @@ def update_live_result():
     if any(v is None for v in values.values()):
         st.session_state["checked"] = {}
         st.session_state["result"] = None
-        st.session_state["demo_mode"] = False
         st.session_state["alarm_played_for_result"] = None
     else:
         st.session_state["checked"] = {
@@ -324,26 +345,15 @@ def measurements():
     with row2[2]:
         feature_card("wear")
 
-    demo_col, case_col, reset_col = st.columns([1.3, 1.5, 0.8], vertical_alignment="center")
-    demo_col.button(
-        "Try example", key="btn_demo", icon=":material/science:",
-        on_click=load_demo_and_inspect,
-        args=(st.session_state.get("demo_case", "Normal operation"),),
-        use_container_width=True,
-    )
-    case_col.selectbox(
-        "Example scenario", list(DEMO_CASES), key="demo_case",
-        label_visibility="collapsed", on_change=load_demo_and_inspect,
+    scenario_col, _, reset_col = st.columns([1.5, 1.1, 0.8], vertical_alignment="center")
+    scenario_col.selectbox(
+        "Failure scenario",
+        list(SCENARIO_PRESETS),
+        key="scenario_preset",
+        label_visibility="collapsed",
+        on_change=load_scenario_preset,
     )
     reset_col.button("Reset", key="btn_reset", on_click=reset_values, use_container_width=True)
-    st.caption(
-        "Examples use sensor readings from AI4I records tagged with each failure mode. "
-        "The model only predicts normal vs. anomaly; it cannot identify the failure cause, "
-        "and it may miss a real failure."
-    )
-
-    if st.session_state["result"] is None:
-        st.caption("Enter all five readings to see the analysis update automatically.")
 
 
 # ==============================
@@ -411,14 +421,47 @@ def results():
                 "they describe unusual measurements and do not prove a specific failure cause."
             )
 
-    st.info(
-        "An ‘Inspect’ result is an anomaly screening alert, not confirmation that a machine failure "
-        "has occurred. A technician should review the measurements and machine context."
-    )
     if r["is_anomaly"]:
-        st.error("Unusual sensor pattern detected. Verify the readings and inspect the equipment.")
+        values = {
+            key: FEATURES[key]["units"][st.session_state[f"unit_{key}"]](st.session_state[key])
+            for key in FEATURES
+        }
+        with st.spinner("Checking for possible failure patterns..."):
+            cause_result = cached_possible_causes_v3(
+                r["ptype"], values["air"], values["process"], values["rpm"],
+                values["torque"], values["wear"],
+            )
+        with st.container(border=True, key="cause_estimate"):
+            st.markdown(
+                '<h3 style="color:#ffffff !important; margin:0 0 0.65rem 0;">'
+                "Possible failure cause</h3>",
+                unsafe_allow_html=True,
+            )
+            if cause_result["possible_causes"]:
+                st.caption("Estimated failure-pattern scores")
+                possible_causes = cause_result["possible_causes"]
+                for row_start in range(0, len(possible_causes), 2):
+                    cause_columns = st.columns(2)
+                    for column, possible_cause in zip(
+                        cause_columns, possible_causes[row_start:row_start + 2]
+                    ):
+                        with column:
+                            st.metric(
+                                possible_cause["name"],
+                                f'{possible_cause["likelihood"] * 100:.0f}%',
+                            )
+                            if not possible_cause["threshold_supported"]:
+                                st.caption("Estimate only; validation did not support a reliable alert cutoff.")
+            else:
+                st.markdown(
+                    '<p style="color:#f2f2f2 !important; font-size:1.05rem;">'
+                    "No supported TWF, HDF, PWF or OSF pattern was identified. "
+                    "RNF cannot be estimated from sensor readings.</p>",
+                    unsafe_allow_html=True,
+                )
     else:
         st.success("No anomaly detected in these readings.")
+
     if r["is_anomaly"] and st.session_state["alarm_played_for_result"] != r:
         # Play the alert automatically without leaving a native audio player in the UI.
         alarm_b64 = base64.b64encode((STYLING / "inspection_alarm.wav").read_bytes()).decode("ascii")
@@ -441,11 +484,13 @@ st.markdown(
     [data-testid="stAlert"] { color: #f5f5f5; }
     [data-testid="stAlert"] p { color: #f5f5f5 !important; }
     [data-testid="stCaptionContainer"] p { color: #d8d8d8 !important; }
-    .st-key-btn_demo button {
-        background: #171717; border: 1px solid #e11d2e; color: #fff;
-        border-radius: 8px; font-weight: 650;
+    .st-key-cause_estimate,
+    .st-key-cause_estimate h3,
+    .st-key-cause_estimate [data-testid="stMetricLabel"] *,
+    .st-key-cause_estimate [data-testid="stMetricValue"] *,
+    .st-key-cause_estimate [data-testid="stCaptionContainer"] p {
+        color: #ffffff !important;
     }
-    .st-key-btn_demo button:hover { border-color: #ff6876; color: #fff; }
     </style>""",
     unsafe_allow_html=True,
 )
