@@ -123,17 +123,26 @@ st.session_state.setdefault("alarm_played_for_result", None)
 def anomaly_score(ptype):
     """Return the deployed OCSVM score and frozen-threshold decision."""
     values = {key: st.session_state[key] for key in FEATURES}
+    base_values = tuple(
+        FEATURES[key]["units"][st.session_state[f"unit_{key}"]](values[key])
+        for key in FEATURES
+    )
+    return cached_anomaly_score(ptype, *base_values)
+
+
+@st.cache_data(show_spinner=False, max_entries=256)
+def cached_anomaly_score(ptype, air, process, rpm, torque, wear):
+    """Reuse predictions for repeated identical machine readings."""
     raw = pd.DataFrame([{
         "Type": ptype,
-        "Air temperature [K]": FEATURES["air"]["units"][st.session_state["unit_air"]](values["air"]),
-        "Process temperature [K]": FEATURES["process"]["units"][st.session_state["unit_process"]](values["process"]),
-        "Rotational speed [rpm]": FEATURES["rpm"]["units"][st.session_state["unit_rpm"]](values["rpm"]),
-        "Torque [Nm]": FEATURES["torque"]["units"][st.session_state["unit_torque"]](values["torque"]),
-        "Tool wear [min]": FEATURES["wear"]["units"][st.session_state["unit_wear"]](values["wear"]),
+        "Air temperature [K]": air,
+        "Process temperature [K]": process,
+        "Rotational speed [rpm]": rpm,
+        "Torque [Nm]": torque,
+        "Tool wear [min]": wear,
     }])
     prediction = predict_anomalies(raw).iloc[0]
-    score = float(prediction["anomaly_score"])
-    return score, bool(prediction["is_anomaly"])
+    return float(prediction["anomaly_score"]), bool(prediction["is_anomaly"])
 
 
 def analyse():
@@ -429,7 +438,12 @@ st.markdown(
 )
 mode = sidebar()
 
-machine_b64 = base64.b64encode((STYLING / "picml.png").read_bytes()).decode()
+@st.cache_data(show_spinner=False)
+def machine_image_base64():
+    return base64.b64encode((STYLING / "picml.png").read_bytes()).decode()
+
+
+machine_b64 = machine_image_base64()
 st.markdown(
     f"""
     <div class="machine-image"
