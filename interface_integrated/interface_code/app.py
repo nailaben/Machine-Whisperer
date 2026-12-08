@@ -5,6 +5,7 @@ import os
 import sqlite3
 import sys
 import textwrap
+import uuid
 from contextlib import contextmanager
 from datetime import datetime
 
@@ -120,6 +121,7 @@ for k, v in DEFAULTS.items():
 st.session_state.setdefault("checked", {})
 st.session_state.setdefault("result", None)
 st.session_state.setdefault("alarm_played_for_result", None)
+st.session_state.setdefault("history_session_id", uuid.uuid4().hex)
 
 HISTORY_DIR = Path(
     os.environ.get("LOCALAPPDATA", str(Path.home() / ".local" / "share"))
@@ -196,6 +198,7 @@ def history_connection():
     connection.execute(
         """CREATE TABLE IF NOT EXISTS inspections (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id TEXT,
             signature TEXT NOT NULL,
             inspected_at TEXT NOT NULL,
             machine_type TEXT NOT NULL,
@@ -212,6 +215,12 @@ def history_connection():
             osf_score REAL
         )"""
     )
+    # Migrate existing local databases and isolate each hosted browser session.
+    columns = {
+        row[1] for row in connection.execute("PRAGMA table_info(inspections)")
+    }
+    if "session_id" not in columns:
+        connection.execute("ALTER TABLE inspections ADD COLUMN session_id TEXT")
     try:
         yield connection
         connection.commit()
@@ -230,18 +239,20 @@ def save_inspection(r, values, cause_result):
     }
     with history_connection() as connection:
         last_signature = connection.execute(
-            "SELECT signature FROM inspections ORDER BY id DESC LIMIT 1"
+            "SELECT signature FROM inspections WHERE session_id = ? ORDER BY id DESC LIMIT 1",
+            (st.session_state["history_session_id"],),
         ).fetchone()
         if last_signature and last_signature[0] == signature:
             return
         connection.execute(
             """INSERT INTO inspections (
-                signature, inspected_at, machine_type, air_temperature_k,
+                session_id, signature, inspected_at, machine_type, air_temperature_k,
                 process_temperature_k, rotational_speed_rpm, torque_nm,
                 tool_wear_min, prediction, anomaly_score, twf_score, hdf_score,
                 pwf_score, osf_score
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
+                st.session_state["history_session_id"],
                 signature,
                 datetime.now().astimezone().isoformat(timespec="seconds"),
                 r["ptype"], values["air"], values["process"], values["rpm"],
@@ -266,8 +277,9 @@ def load_inspection_history():
                 anomaly_score AS 'Anomaly score', twf_score * 100 AS 'TWF (%)',
                 hdf_score * 100 AS 'HDF (%)', pwf_score * 100 AS 'PWF (%)',
                 osf_score * 100 AS 'OSF (%)'
-                FROM inspections ORDER BY id DESC""",
+                FROM inspections WHERE session_id = ? ORDER BY id DESC""",
             connection,
+            params=(st.session_state["history_session_id"],),
         )
     cause_columns = ["TWF (%)", "HDF (%)", "PWF (%)", "OSF (%)"]
     history[cause_columns] = history[cause_columns].fillna("Not calculated")
