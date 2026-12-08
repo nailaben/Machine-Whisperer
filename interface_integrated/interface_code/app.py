@@ -1,6 +1,12 @@
 from pathlib import Path
 import base64
+import json
+import os
+import sqlite3
 import sys
+import textwrap
+from contextlib import contextmanager
+from datetime import datetime
 
 import pandas as pd
 
@@ -115,6 +121,11 @@ st.session_state.setdefault("checked", {})
 st.session_state.setdefault("result", None)
 st.session_state.setdefault("alarm_played_for_result", None)
 
+HISTORY_DIR = Path(
+    os.environ.get("LOCALAPPDATA", str(Path.home() / ".local" / "share"))
+) / "MachineWhisperer"
+HISTORY_DB = HISTORY_DIR / "inspection_history.sqlite3"
+
 
 # ==============================
 # ANALYSIS
@@ -176,6 +187,188 @@ def cached_anomaly_score(ptype, air, process, rpm, torque, wear):
     }])
     prediction = predict_anomalies(raw).iloc[0]
     return float(prediction["anomaly_score"]), bool(prediction["is_anomaly"])
+
+
+@contextmanager
+def history_connection():
+    HISTORY_DIR.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(HISTORY_DB)
+    connection.execute(
+        """CREATE TABLE IF NOT EXISTS inspections (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            signature TEXT NOT NULL,
+            inspected_at TEXT NOT NULL,
+            machine_type TEXT NOT NULL,
+            air_temperature_k REAL NOT NULL,
+            process_temperature_k REAL NOT NULL,
+            rotational_speed_rpm REAL NOT NULL,
+            torque_nm REAL NOT NULL,
+            tool_wear_min REAL NOT NULL,
+            prediction TEXT NOT NULL,
+            anomaly_score REAL NOT NULL,
+            twf_score REAL,
+            hdf_score REAL,
+            pwf_score REAL,
+            osf_score REAL
+        )"""
+    )
+    try:
+        yield connection
+        connection.commit()
+    finally:
+        connection.close()
+
+
+def save_inspection(r, values, cause_result):
+    signature = json.dumps(
+        [r["ptype"], *(round(values[key], 6) for key in FEATURES)],
+        separators=(",", ":"),
+    )
+    cause_scores = {
+        cause["code"]: cause["likelihood"]
+        for cause in (cause_result or {}).get("possible_causes", [])
+    }
+    with history_connection() as connection:
+        last_signature = connection.execute(
+            "SELECT signature FROM inspections ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        if last_signature and last_signature[0] == signature:
+            return
+        connection.execute(
+            """INSERT INTO inspections (
+                signature, inspected_at, machine_type, air_temperature_k,
+                process_temperature_k, rotational_speed_rpm, torque_nm,
+                tool_wear_min, prediction, anomaly_score, twf_score, hdf_score,
+                pwf_score, osf_score
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                signature,
+                datetime.now().astimezone().isoformat(timespec="seconds"),
+                r["ptype"], values["air"], values["process"], values["rpm"],
+                values["torque"], values["wear"],
+                "ANOMALY" if r["is_anomaly"] else "NORMAL", r["score"],
+                cause_scores.get("TWF"), cause_scores.get("HDF"),
+                cause_scores.get("PWF"), cause_scores.get("OSF"),
+            ),
+        )
+
+
+def load_inspection_history():
+    if not HISTORY_DB.exists():
+        return pd.DataFrame()
+    with history_connection() as connection:
+        history = pd.read_sql_query(
+            """SELECT inspected_at AS Inspected, machine_type AS Type,
+                air_temperature_k AS 'Air temp (K)',
+                process_temperature_k AS 'Process temp (K)',
+                rotational_speed_rpm AS 'Speed (rpm)', torque_nm AS 'Torque (Nm)',
+                tool_wear_min AS 'Tool wear (min)', prediction AS Result,
+                anomaly_score AS 'Anomaly score', twf_score * 100 AS 'TWF (%)',
+                hdf_score * 100 AS 'HDF (%)', pwf_score * 100 AS 'PWF (%)',
+                osf_score * 100 AS 'OSF (%)'
+                FROM inspections ORDER BY id DESC""",
+            connection,
+        )
+    cause_columns = ["TWF (%)", "HDF (%)", "PWF (%)", "OSF (%)"]
+    history[cause_columns] = history[cause_columns].fillna("Not calculated")
+    return history
+
+
+def build_history_pdf(history):
+    """Build a dependency-free, multi-page PDF inspection report."""
+    lines = ["Machine Whisperer - Inspection History"]
+    lines.append(f"Generated: {datetime.now().astimezone().isoformat(timespec='minutes')}")
+    lines.append("")
+    for _, row in history.iterrows():
+        lines.append(
+            f"{row['Inspected']} | Type {row['Type']} | {row['Result']} | "
+            f"Anomaly score {row['Anomaly score']:.3f}"
+        )
+        lines.append(
+            f"Air {row['Air temp (K)']:g} K; process {row['Process temp (K)']:g} K; "
+            f"speed {row['Speed (rpm)']:g} rpm; torque {row['Torque (Nm)']:g} Nm; "
+            f"wear {row['Tool wear (min)']:g} min"
+        )
+        causes = [
+            f"{code} {row[f'{code} (%)']:.0f}%"
+            for code in ("TWF", "HDF", "PWF", "OSF")
+            if isinstance(row[f"{code} (%)"], (int, float))
+        ]
+        lines.append("Cause scores: " + (", ".join(causes) if causes else "not calculated"))
+        lines.append("")
+
+    pages = [lines[index:index + 55] for index in range(0, len(lines), 55)] or [[]]
+    objects = [None] * (5 + 2 * len(pages))
+    objects[1] = b"<< /Type /Catalog /Pages 2 0 R >>"
+    page_ids = [5 + 2 * index for index in range(len(pages))]
+    kids = " ".join(f"{page_id} 0 R" for page_id in page_ids)
+    objects[2] = f"<< /Type /Pages /Kids [{kids}] /Count {len(pages)} >>".encode("ascii")
+    objects[3] = b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
+    objects[4] = b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>"
+
+    for page_index, page_lines in enumerate(pages):
+        page_id = page_ids[page_index]
+        content_id = page_id + 1
+        commands = ["BT", "/F2 14 Tf", "45 805 Td"]
+        for line_index, line in enumerate(page_lines):
+            if line_index == 1:
+                commands.append("/F1 9 Tf")
+            safe_line = line.encode("ascii", errors="replace").decode("ascii")
+            wrapped = textwrap.wrap(safe_line, width=105) or [""]
+            for part_index, part in enumerate(wrapped):
+                escaped = part.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+                if line_index or part_index:
+                    commands.append("0 -13 Td")
+                commands.append(f"({escaped}) Tj")
+        commands.append("ET")
+        stream = "\n".join(commands).encode("ascii")
+        objects[page_id] = (
+            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] "
+            f"/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> "
+            f"/Contents {content_id} 0 R >>"
+        ).encode("ascii")
+        objects[content_id] = (
+            f"<< /Length {len(stream)} >>\nstream\n".encode("ascii")
+            + stream + b"\nendstream"
+        )
+
+    pdf = bytearray(b"%PDF-1.4\n")
+    offsets = [0] * len(objects)
+    for object_id in range(1, len(objects)):
+        offsets[object_id] = len(pdf)
+        pdf.extend(f"{object_id} 0 obj\n".encode("ascii"))
+        pdf.extend(objects[object_id])
+        pdf.extend(b"\nendobj\n")
+    xref_offset = len(pdf)
+    pdf.extend(f"xref\n0 {len(objects)}\n".encode("ascii"))
+    pdf.extend(b"0000000000 65535 f \n")
+    for offset in offsets[1:]:
+        pdf.extend(f"{offset:010d} 00000 n \n".encode("ascii"))
+    pdf.extend(
+        f"trailer\n<< /Size {len(objects)} /Root 1 0 R >>\n"
+        f"startxref\n{xref_offset}\n%%EOF".encode("ascii")
+    )
+    return bytes(pdf)
+
+
+def inspection_history_panel():
+    history = load_inspection_history()
+    st.markdown('<div class="fc-title res-title">Inspection history</div>', unsafe_allow_html=True)
+    if history.empty:
+        st.caption("Completed inspections will appear here.")
+        return
+    st.dataframe(history, hide_index=True, use_container_width=True)
+    csv_data = history.to_csv(index=False).encode("utf-8-sig")
+    pdf_data = build_history_pdf(history)
+    csv_col, pdf_col, _ = st.columns([1, 1, 3])
+    csv_col.download_button(
+        "Download CSV", data=csv_data, file_name="machine_inspection_history.csv",
+        mime="text/csv", key="download_history_csv", use_container_width=True,
+    )
+    pdf_col.download_button(
+        "Download PDF", data=pdf_data, file_name="machine_inspection_history.pdf",
+        mime="application/pdf", key="download_history_pdf", use_container_width=True,
+    )
 
 
 def analyse():
@@ -421,11 +614,12 @@ def results():
                 "they describe unusual measurements and do not prove a specific failure cause."
             )
 
+    values = {
+        key: FEATURES[key]["units"][st.session_state[f"unit_{key}"]](st.session_state[key])
+        for key in FEATURES
+    }
+    cause_result = None
     if r["is_anomaly"]:
-        values = {
-            key: FEATURES[key]["units"][st.session_state[f"unit_{key}"]](st.session_state[key])
-            for key in FEATURES
-        }
         with st.spinner("Checking for possible failure patterns..."):
             cause_result = cached_possible_causes_v3(
                 r["ptype"], values["air"], values["process"], values["rpm"],
@@ -461,6 +655,8 @@ def results():
                 )
     else:
         st.success("No anomaly detected in these readings.")
+
+    save_inspection(r, values, cause_result)
 
     if r["is_anomaly"] and st.session_state["alarm_played_for_result"] != r:
         # Play the alert automatically without leaving a native audio player in the UI.
@@ -528,6 +724,7 @@ if mode == "Measurements":
 
     measurements()
     results()
+    inspection_history_panel()
 
 else:
     st.title("Voice inspection coming soon")
