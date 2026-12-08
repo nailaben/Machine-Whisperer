@@ -186,17 +186,25 @@ DEMO_CASES = {
         "torque": 40.0,
         "wear": 108.0,
     },
-    "High tool wear": {
-        "ptype": "M", "air": 300.0, "process": 310.0,
-        "rpm": 1540.0, "torque": 40.0, "wear": 250.0,
+    "Tool wear failure (TWF) — dataset example": {
+        "ptype": "L", "air": 303.4, "process": 312.0,
+        "rpm": 1521.0, "torque": 35.9, "wear": 215.0,
     },
-    "High torque and low speed": {
-        "ptype": "L", "air": 300.0, "process": 310.0,
-        "rpm": 1100.0, "torque": 65.0, "wear": 180.0,
+    "Heat dissipation failure (HDF) — dataset example": {
+        "ptype": "L", "air": 302.2, "process": 310.6,
+        "rpm": 1346.0, "torque": 47.5, "wear": 109.0,
     },
-    "High temperature": {
-        "ptype": "H", "air": 304.0, "process": 315.0,
-        "rpm": 1540.0, "torque": 40.0, "wear": 108.0,
+    "Power failure (PWF) — dataset example": {
+        "ptype": "H", "air": 296.6, "process": 307.7,
+        "rpm": 1386.0, "torque": 62.3, "wear": 100.0,
+    },
+    "Overstrain failure (OSF) — dataset example": {
+        "ptype": "L", "air": 300.3, "process": 310.3,
+        "rpm": 1362.0, "torque": 60.3, "wear": 206.0,
+    },
+    "Random failure (RNF) — dataset example": {
+        "ptype": "L", "air": 301.7, "process": 310.9,
+        "rpm": 1405.0, "torque": 46.4, "wear": 207.0,
     },
 }
 
@@ -328,6 +336,11 @@ def measurements():
         label_visibility="collapsed", on_change=load_demo_and_inspect,
     )
     reset_col.button("Reset", key="btn_reset", on_click=reset_values, use_container_width=True)
+    st.caption(
+        "Examples use sensor readings from AI4I records tagged with each failure mode. "
+        "The model only predicts normal vs. anomaly; it cannot identify the failure cause, "
+        "and it may miss a real failure."
+    )
 
     if st.session_state["result"] is None:
         st.caption("Enter all five readings to see the analysis update automatically.")
