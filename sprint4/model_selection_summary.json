@@ -1,7 +1,7 @@
 {
   "validation_benchmark": [
     {
-      "Model": "One-Class SVM (Iman)",
+      "Model": "One-Class SVM",
       "ROC_AUC": 0.9275,
       "PR_AUC": 0.4013,
       "Best_F1": 0.4737,
@@ -10,23 +10,10 @@
       "BestF1_FAR": 0.0248,
       "Rec_at_FAR5": 0.6471,
       "Rec_at_FAR10": 0.7647,
-      "Latency_ms": 0.123
+      "Latency_ms": 0.549
     },
     {
-      "Model": "Local Outlier Factor (LOF) (Fatima)",
-      "ROC_AUC": 0.8988,
-      "PR_AUC": 0.385,
-      "Best_F1": 0.3797,
-      "BestF1_Recall": 0.2941,
-      "BestF1_Prec": 0.5357,
-      "BestF1_FAR": 0.009,
-      "Rec_at_FAR5": 0.5294,
-      "Rec_at_FAR10": 0.7647,
-      "Latency_ms": 22.883,
-      "Latency_note": "Indicative only; 5 calls on current environment; remeasure with same benchmark settings"
-    },
-    {
-      "Model": "Gaussian Mixture (GMM) (Iman)",
+      "Model": "Gaussian Mixture (GMM)",
       "ROC_AUC": 0.8821,
       "PR_AUC": 0.3698,
       "Best_F1": 0.3889,
@@ -35,10 +22,10 @@
       "BestF1_FAR": 0.0248,
       "Rec_at_FAR5": 0.5294,
       "Rec_at_FAR10": 0.6863,
-      "Latency_ms": 0.164
+      "Latency_ms": 0.774
     },
     {
-      "Model": "Isolation Forest (Naila)",
+      "Model": "Isolation Forest",
       "ROC_AUC": 0.8079,
       "PR_AUC": 0.1237,
       "Best_F1": 0.2059,
@@ -47,10 +34,10 @@
       "BestF1_FAR": 0.049,
       "Rec_at_FAR5": 0.2745,
       "Rec_at_FAR10": 0.4118,
-      "Latency_ms": 13.787
+      "Latency_ms": 47.618
     },
     {
-      "Model": "Autoencoder (Liliana)",
+      "Model": "Autoencoder",
       "ROC_AUC": 0.6803,
       "PR_AUC": 0.1005,
       "Best_F1": 0.169,
@@ -59,9 +46,20 @@
       "BestF1_FAR": 0.0097,
       "Rec_at_FAR5": 0.1961,
       "Rec_at_FAR10": 0.3137,
-      "Latency_ms": 0.126
+      "Latency_ms": 0.195
+    },
+    {
+      "Model": "Local Outlier Factor (LOF)",
+      "ROC_AUC": 0.8988,
+      "PR_AUC": 0.385,
+      "Best_F1": 0.3797,
+      "BestF1_Recall": 0.2941,
+      "BestF1_Prec": 0.5357,
+      "BestF1_FAR": 0.009,
+      "Rec_at_FAR5": 0.5294,
+      "Rec_at_FAR10": 0.7647,
+      "Latency_ms": 23.157
     }
   ],
-  "models_evaluated": 5,
-  "notes": "LOF metrics added from saved validation scores. Latency is indicative (5 calls) and not directly comparable with the 500-call measurements for other models."
+  "models_evaluated": 5
 }
