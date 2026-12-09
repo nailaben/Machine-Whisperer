@@ -8,6 +8,7 @@
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-One--Class%20SVM-F7931E?logo=scikitlearn&logoColor=white)
 ![Dataset](https://img.shields.io/badge/Dataset-AI4I%202020-blue)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 
 **[🚀 Launch the App](https://machine-whisperer-kj4svyfcqqyggkxd98qeld.streamlit.app/)** · **[📄 Technical Report](./main_rapport.pdf)**
 
@@ -86,6 +87,7 @@ Machine-Whisperer/
 ├── Scores/               # Exported anomaly scores
 ├── ai4i2020.csv          # Dataset
 ├── requirements.txt
+├── LICENSE
 ├── test_deployment.py
 ├── assets/               # README images (QR code, screenshots)
 └── main_rapport.pdf      # Technical report
@@ -125,3 +127,7 @@ ESI-SBA, École Nationale Supérieure d'Informatique de Sidi-Bel-Abbès, 2026–
 ## Acknowledgements
 
 Dataset: Stephan Matzka, *AI4I 2020 Predictive Maintenance Dataset*, UCI Machine Learning Repository, DOI [10.24432/C5HS5C](https://doi.org/10.24432/C5HS5C), licensed CC BY 4.0.
+
+## License
+
+The code is released under the [MIT License](./LICENSE). The AI4I 2020 dataset remains under CC BY 4.0.
